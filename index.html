@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Fonts is installed</title>
+<style>
+  body { margin: 0; font: 18px/1.55 system-ui, sans-serif; color: #16181d; background: #f6f7f9; }
+  main { box-sizing: border-box; max-width: 800px; margin: 0 auto; padding: 48px 20px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 24px; }
+  li { margin-bottom: 16px; }
+  img { display: block; max-width: 100%; height: auto; margin-top: 8px; }
+  [data-panel="pin"] { text-align: center; }
+  [data-panel="pin"] img { margin: 24px auto 0; }
+  .next { margin-top: 36px; }
+  .switch { margin-top: 32px; }
+  a { color: #1a56c4; }
+  [data-panel] { display: none; }
+  body[data-mode="pin"] [data-panel="pin"], body[data-mode="usage"] [data-panel="usage"] { display: block; }
+</style>
+</head>
+<body data-target="pin" data-mode="pin">
+<main>
+  <section data-panel="pin">
+    <h1>Find Fonts is installed</h1>
+    <p>Click (1) the puzzle icon, then (2) the pin next to Find Fonts.</p>
+    <img src="img/browser-pin.svg" alt="Browser toolbar with arrows at the puzzle icon and at the pin next to Find Fonts" width="760" height="356">
+    <p class="next">Now (3) click the pinned Find Fonts icon to turn it on.</p>
+    <img src="img/browser-open.svg" alt="Browser toolbar with an arrow at the pinned Find Fonts icon" width="760" height="190">
+    <p class="switch"><a href="#usage">I've already pinned it</a></p>
+  </section>
+  <section data-panel="usage">
+    <h1>How to use Find Fonts</h1>
+    <ol>
+      <li>Click the Find Fonts icon in the toolbar.
+        <img src="img/browser-icon.svg" alt="The Find Fonts icon in the browser toolbar" width="760" height="190"></li>
+      <li>Hover over any text to see its font, size and colors.
+        <img src="img/usage-hover.png" alt="Hover over any text to see its font, size and colors." width="660" height="360"></li>
+      <li>Click the text to pin the card with its Copy buttons.
+        <img src="img/usage-pinned.png" alt="Click the text to pin the card with its Copy buttons." width="660" height="390"></li>
+      <li>Press Esc to turn Find Fonts off.</li>
+    </ol>
+    <p class="switch"><a href="#pin">Show me how to pin it</a></p>
+  </section>
+</main>
+<script>
+(function () {
+  var query = new URLSearchParams(location.search);
+  var id = query.get("id");          // from the link: the store and unpacked IDs differ
+  var hint = query.get("pinned");    // what the extension saw at install
+  var choice = null;                 // the visitor's own choice wins
+  var live = null;                   // the latest answer of the extension
+  var silent = 0;
+  var timer = null;
+
+  function render() {
+    if (location.hash === "#pin" || location.hash === "#usage") choice = location.hash.slice(1);
+    var mode = choice;
+    if (!mode && live !== null) mode = live ? "usage" : "pin";
+    if (!mode) mode = hint === "1" ? "usage" : "pin";
+    document.body.dataset.mode = mode;
+  }
+
+  function ask() {
+    if (document.visibilityState !== "visible") return;
+    var runtime = window.chrome && window.chrome.runtime;
+    if (!id || !runtime || !runtime.sendMessage) return;
+    try {
+      runtime.sendMessage(id, { type: "welcome:status" }, function (answer) {
+        if (runtime.lastError || !answer || typeof answer.isOnToolbar !== "boolean") {
+          if (++silent > 20) clearInterval(timer);   // nobody answers: stop asking
+          return;
+        }
+        silent = 0;
+        live = answer.isOnToolbar;
+        render();
+      });
+    } catch (error) {
+      clearInterval(timer);
+    }
+  }
+
+  window.addEventListener("hashchange", render);
+  document.addEventListener("visibilitychange", ask);
+  timer = setInterval(ask, 1500);
+  render();
+  ask();
+})();
+</script>
+</body>
+</html>
